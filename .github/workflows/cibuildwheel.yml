@@ -339,3 +339,7 @@ jobs:
         with:
           artifacts_path: dist
           anaconda_nightly_upload_token: ${{ secrets.anaconda_nightly_upload_token }}
+  test-dnm:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo ${{ github.event_name }}
