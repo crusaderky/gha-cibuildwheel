@@ -43,9 +43,17 @@ on:
         default: 'prerelease-v[0-9]+.[0-9]+.[0-9]+**'
         required: false
       create-release:
+        # Needs {secrets: {gh-token: XXX }}
         description: 'Whether to create a GitHub release'
         type: boolean
         default: true
+        required: false
+      nightly-upload:
+        # Mutually exclusive with create-release.
+        # Needs {secrets: {anaconda_nightly_upload_token: XXX }}
+        description: 'Upload nightly wheels to anaconda repository'
+        type: boolean
+        default: false
         required: false
       env:
         description: 'Environment variables in YAML format'
@@ -55,6 +63,9 @@ on:
     secrets:
       gh-token:
         description: 'GitHub token for creating releases'
+        required: false
+      anaconda_nightly_upload_token:
+        description: 'Anaconda token for uploading nightly builds'
         required: false
 jobs:
   check_release:
@@ -295,6 +306,8 @@ jobs:
           pattern: cibw-*
           path: dist
           merge-multiple: true
+      - name: List artifacts
+        run: ls -l dist
       - name: Create Draft Release
         id: create_release
         uses: softprops/action-gh-release@v2
@@ -308,3 +321,21 @@ jobs:
           draft: true
           prerelease: ${{ env.IS_PRERELEASE }}
           files: "./dist/*" 
+  nightly-upload:
+    if: inputs.nightly-upload
+    needs: build_wheels
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          # unpacks all CIBW artifacts into dist/
+          pattern: cibw-*
+          path: dist
+          merge-multiple: true
+      - name: List artifacts
+        run: ls -l dist
+      - name: Upload nightly wheels
+        uses: scientific-python/upload-nightly-action@b36e8c0c10dbcfd2e05bf95f17ef8c14fd708dbf # 0.6.2
+        with:
+          artifacts_path: dist
+          anaconda_nightly_upload_token: ${{ secrets.anaconda_nightly_upload_token }}
